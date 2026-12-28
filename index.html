@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Ward Vital Signs & SOS Alert</title>
+  <title>Ward Vital Signs & SOS Action</title>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <style>
     :root {
@@ -20,18 +20,34 @@
       --muted: #475569;
     }
     * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Sarabun', sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 32px; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 36px; }
     header {
-      background: var(--primary); color: #fff; padding: 14px 16px;
+      background: var(--primary); color: #fff; padding: 12px 14px;
       display: flex; justify-content: space-between; align-items: center;
-      position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+      position: sticky; top: 0; z-index: 30; box-shadow: 0 2px 6px rgba(0,0,0,0.12);
     }
-    header h1 { margin: 0; font-size: 1.05rem; font-weight: 700; }
+    header h1 { margin: 0; font-size: 1rem; font-weight: 700; }
     .btn-refresh {
       background: rgba(255,255,255,0.18); color: #fff; border: none;
-      padding: 6px 10px; border-radius: 8px; font-size: 0.85rem; cursor: pointer;
+      padding: 6px 10px; border-radius: 8px; font-size: 0.82rem; cursor: pointer;
+    }
+    .tabs {
+      display: grid; grid-template-columns: 1fr 1fr; background: #fff;
+      border-bottom: 1px solid #e2e8f0; position: sticky; top: 48px; z-index: 25;
+    }
+    .tab-btn {
+      padding: 12px 8px; border: none; background: transparent; font-size: 0.92rem;
+      font-weight: 700; color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent;
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); background: #f0fdfa; }
+    .badge {
+      background: var(--danger); color: #fff; font-size: 0.75rem; font-weight: 800;
+      padding: 2px 7px; border-radius: 999px; display: none;
     }
     main { max-width: 560px; margin: 12px auto; padding: 0 12px; display: flex; flex-direction: column; gap: 12px; }
+    .view-section { display: none; flex-direction: column; gap: 12px; }
+    .view-section.active { display: flex; }
     .card {
       background: var(--card); border-radius: 14px; padding: 14px;
       box-shadow: 0 1px 4px rgba(15,23,42,0.08); border: 1px solid #e2e8f0;
@@ -43,8 +59,9 @@
     }
     .btn-scan { background: #0284c7; color: #fff; }
     .btn-save { background: var(--primary); color: #fff; font-size: 1.05rem; padding: 14px; }
-    .btn-save:disabled { background: #94a3b8; cursor: not-allowed; }
-    .btn-secondary { background: #e2e8f0; color: var(--text); font-size: 0.9rem; padding: 8px 12px; width: auto; }
+    .btn-danger { background: var(--danger); color: #fff; font-size: 0.95rem; padding: 11px; }
+    .btn:disabled { background: #94a3b8; cursor: not-allowed; }
+    .btn-secondary { background: #e2e8f0; color: var(--text); font-size: 0.88rem; padding: 8px 12px; width: auto; }
     .scanner-wrap { display: none; margin-top: 10px; background: #000; border-radius: 10px; overflow: hidden; }
     .scanner-controls { display: flex; gap: 8px; padding: 8px; background: #1e293b; justify-content: center; }
     .patient-banner {
@@ -61,24 +78,24 @@
     .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
     .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
     label { font-size: 0.82rem; font-weight: 600; color: var(--muted); }
-    input[type="text"], input[type="number"], input[type="date"], select {
+    input[type="text"], input[type="number"], input[type="date"], select, textarea {
       width: 100%; padding: 10px; border: 1.5px solid var(--border); border-radius: 9px;
       font-size: 1rem; background: #fff; color: var(--text);
     }
-    input:focus, select:focus { outline: none; border-color: var(--primary); }
+    textarea { resize: vertical; min-height: 70px; }
+    input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
     .toggle-row {
-      display: flex; align-items: center; gap: 10px; padding: 9px 10px;
+      display: flex; align-items: center; gap: 10px; padding: 10px;
       border-radius: 9px; background: #f8fafc; border: 1px solid #e2e8f0;
       margin-bottom: 8px; cursor: pointer;
     }
-    .toggle-row input { width: 20px; height: 20px; accent-color: var(--danger); }
-    .toggle-row span { font-size: 0.9rem; font-weight: 600; }
+    .toggle-row input { width: 20px; height: 20px; accent-color: var(--primary); flex-shrink: 0; }
+    .toggle-row.danger-check input { accent-color: var(--danger); }
+    .toggle-row span { font-size: 0.92rem; font-weight: 600; line-height: 1.3; }
     .preview-card {
       border-radius: 12px; padding: 12px; border: 2px solid #86efac; background: var(--ok-bg);
     }
-    .preview-card.critical {
-      border-color: var(--danger); background: var(--danger-bg);
-    }
+    .preview-card.critical { border-color: var(--danger); background: var(--danger-bg); }
     .preview-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; }
     .metric-box { background: rgba(255,255,255,0.85); border-radius: 8px; padding: 8px 4px; }
     .metric-label { font-size: 0.75rem; color: var(--muted); }
@@ -88,176 +105,248 @@
       margin-top: 8px; font-size: 0.88rem; font-weight: 700; color: var(--danger); text-align: center;
     }
     .breakdown { font-size: 0.78rem; color: var(--muted); margin-top: 6px; text-align: center; }
+
+    /* Pending list & RN Action card */
+    .pending-card {
+      background: #fff; border: 2px solid #fca5a5; border-left: 6px solid var(--danger);
+      border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px;
+    }
+    .pending-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+    .pending-bed { font-size: 1.05rem; font-weight: 800; color: #991b1b; }
+    .wait-pill {
+      background: #fee2e2; color: #991b1b; font-size: 0.78rem; font-weight: 700;
+      padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+    }
+    .pending-vs { font-size: 0.86rem; color: var(--text); line-height: 1.45; }
+    .pending-meta { font-size: 0.78rem; color: var(--muted); }
+    .empty-state {
+      text-align: center; padding: 32px 16px; color: var(--ok); background: var(--ok-bg);
+      border: 1px solid #86efac; border-radius: 14px; font-weight: 700;
+    }
+    .done-banner {
+      background: #dcfce7; border: 1.5px solid #22c55e; color: #166534;
+      padding: 10px 12px; border-radius: 10px; font-size: 0.88rem; margin-bottom: 10px;
+    }
     .toast {
       position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
       background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 10px;
-      font-size: 0.9rem; z-index: 50; display: none; max-width: 92%; text-align: center;
+      font-size: 0.9rem; z-index: 60; display: none; max-width: 92%; text-align: center;
       box-shadow: 0 4px 12px rgba(0,0,0,0.25);
     }
-    .hint { font-size: 0.75rem; color: #64748b; }
   </style>
 </head>
 <body>
 
 <header>
-  <h1>🩺 บันทึกสัญญาณชีพ & SOS</h1>
-  <button class="btn-refresh" onclick="loadPatients()">🔄 อัปเดตเตียง</button>
+  <h1>🩺 สัญญาณชีพ & SOS Alert</h1>
+  <button class="btn-refresh" onclick="refreshAll()">🔄 รีเฟรช</button>
 </header>
 
-<main>
-  <!-- ส่วนที่ 1: ระบุตัวผู้ป่วย -->
-  <section class="card">
-    <h2 class="card-title">1. ระบุตัวผู้ป่วย (สแกน HN ข้อมือ หรือ เลือกเตียง)</h2>
-    <button type="button" class="btn btn-scan" id="btnStartScan" onclick="startScanner()">
-      📷 สแกนบาร์โค้ด HN ที่ข้อมือ
-    </button>
-
-    <div class="scanner-wrap" id="scannerWrap">
-      <div id="reader" style="width:100%;"></div>
-      <div class="scanner-controls">
-        <button type="button" class="btn btn-secondary" id="btnTorch" onclick="toggleTorch()">🔦 เปิดไฟฉาย</button>
-        <button type="button" class="btn btn-secondary" onclick="stopScanner()">✖ ปิดกล้อง</button>
-      </div>
-    </div>
-
-    <div class="field" style="margin-top:10px;">
-      <label for="patientSelect">หรือเลือกจากรายชื่อผู้ป่วย (กรณีสแกนไม่ได้)</label>
-      <select id="patientSelect" onchange="onSelectPatientDropdown()">
-        <option value="">-- กำลังโหลดรายชื่อผู้ป่วย --</option>
-      </select>
-    </div>
-
-    <div class="patient-banner" id="patientBanner">
-      <div class="main-id" id="bannerMain"></div>
-      <div class="sub-id" id="bannerSub"></div>
-    </div>
-
-    <div class="existing-box" id="existingBox"></div>
-
-    <div class="grid-3" style="margin-top:10px;">
-      <div class="field">
-        <label for="recordDate">วันที่</label>
-        <input type="date" id="recordDate" onchange="fetchExistingRecord()" />
-      </div>
-      <div class="field">
-        <label for="timeSlot">รอบเวลา</label>
-        <select id="timeSlot" onchange="fetchExistingRecord()">
-          <option value="02:00">02:00 น.</option>
-          <option value="06:00">06:00 น.</option>
-          <option value="10:00">10:00 น.</option>
-          <option value="14:00">14:00 น.</option>
-          <option value="18:00">18:00 น.</option>
-          <option value="22:00">22:00 น.</option>
-          <option value="PRN">PRN (วัดซ้ำ)</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="recorder">ผู้บันทึก</label>
-        <input type="text" id="recorder" placeholder="ชื่อ NA/PN" />
-      </div>
-    </div>
-  </section>
-
-  <!-- ส่วนที่ 2: กรอกสัญญาณชีพ -->
-  <section class="card">
-    <h2 class="card-title">2. สัญญาณชีพ (กรอกเฉพาะค่าที่วัดได้ ระบบจะผสานกับเพื่อนให้อัตโนมัติ)</h2>
-
-    <div class="grid-2">
-      <div class="field">
-        <label for="temp">อุณหภูมิ T (°C)</label>
-        <input type="number" step="0.1" inputmode="decimal" id="temp" placeholder="เช่น 37.2" oninput="updatePreview()" />
-      </div>
-      <div class="field">
-        <label for="spo2">ออกซิเจน SpO2 (%)</label>
-        <input type="number" inputmode="numeric" id="spo2" placeholder="เตือนเมื่อ < 90" oninput="updatePreview()" />
-      </div>
-    </div>
-
-    <div class="grid-2">
-      <div class="field">
-        <label for="sbp">ความดันบน SBP (mmHg)</label>
-        <input type="number" inputmode="numeric" id="sbp" placeholder="เช่น 120" oninput="updatePreview()" />
-      </div>
-      <div class="field">
-        <label for="dbp">ความดันล่าง DBP (mmHg)</label>
-        <input type="number" inputmode="numeric" id="dbp" placeholder="เช่น 78" oninput="updatePreview()" />
-      </div>
-    </div>
-
-    <label class="toggle-row">
-      <input type="checkbox" id="vasopressor" onchange="markToggle('vasopressor')" />
-      <span>💉 ได้รับยากระตุ้นความดันโลหิต (SOS ความดัน = 3)</span>
-    </label>
-
-    <div class="grid-2">
-      <div class="field">
-        <label for="pr">ชีพจร PR (/min)</label>
-        <input type="number" inputmode="numeric" id="pr" placeholder="เช่น 84" oninput="updatePreview()" />
-      </div>
-      <div class="field">
-        <label for="rr">หายใจ RR (/min)</label>
-        <input type="number" inputmode="numeric" id="rr" placeholder="เช่น 20" oninput="updatePreview()" />
-      </div>
-    </div>
-
-    <label class="toggle-row">
-      <input type="checkbox" id="ventilator" onchange="markToggle('ventilator')" />
-      <span>🫁 ใส่เครื่องช่วยหายใจ (SOS หายใจ ≥ 2)</span>
-    </label>
-
-    <div class="field">
-      <label for="neuro">ความรู้สึกตัว (Neuro)</label>
-      <select id="neuro" onchange="updatePreview()">
-        <option value="">-- ไม่ระบุในครั้งนี้ --</option>
-        <option value="ตื่นดี พูดคุยรู้เรื่อง">ตื่นดี พูดคุยรู้เรื่อง (0)</option>
-        <option value="สับสน/กระสับกระส่ายที่เพิ่งเกิดขึ้น">สับสน/กระสับกระส่ายที่เพิ่งเกิดขึ้น (1)</option>
-        <option value="ซึม แต่เรียกแล้วลืมตาสลึมสลือ">ซึม แต่เรียกแล้วลืมตาสลึมสลือ (1)</option>
-        <option value="ซึมมาก ต้องกระตุ้นจึงจะลืมตา">ซึมมาก ต้องกระตุ้นจึงจะลืมตา (2)</option>
-        <option value="ไม่รู้สึกตัว แม้จะกระตุ้นแล้วก็ตาม">ไม่รู้สึกตัว แม้จะกระตุ้นแล้วก็ตาม (3)</option>
-      </select>
-    </div>
-
-    <div class="grid-2">
-      <div class="field">
-        <label for="urinePeriod">ช่วงเวลาตวงปัสสาวะ</label>
-        <select id="urinePeriod" onchange="updatePreview()">
-          <option value="">-- ไม่ได้ตวง --</option>
-          <option value="1h">ปัสสาวะ / 1 ชม.</option>
-          <option value="4h">ปัสสาวะ / 4 ชม.</option>
-          <option value="8h">ปัสสาวะ / 8 ชม.</option>
-          <option value="24h">ปัสสาวะ / 24 ชม.</option>
-        </select>
-      </div>
-      <div class="field">
-        <label for="urineVol">ปริมาณปัสสาวะ (ml)</label>
-        <input type="number" inputmode="numeric" id="urineVol" placeholder="ซีซี" oninput="updatePreview()" />
-      </div>
-    </div>
-  </section>
-
-  <!-- ส่วนที่ 3: แสดงผลคำนวณแบบเรียลไทม์ -->
-  <section class="preview-card" id="previewCard">
-    <div class="preview-metrics">
-      <div class="metric-box">
-        <div class="metric-label">SOS Score (≥4)</div>
-        <div class="metric-val" id="prevSos">0</div>
-      </div>
-      <div class="metric-box">
-        <div class="metric-label">MAP (≤65)</div>
-        <div class="metric-val" id="prevMap">-</div>
-      </div>
-      <div class="metric-box">
-        <div class="metric-label">SpO2 (<90)</div>
-        <div class="metric-val" id="prevSpo2">-</div>
-      </div>
-    </div>
-    <div class="alert-banner-text" id="alertBannerText"></div>
-    <div class="breakdown" id="scoreBreakdown">กรอกสัญญาณชีพเพื่อดูคะแนนรวม (รวมค่าเดิมที่เพื่อนบันทึกแล้ว)</div>
-  </section>
-
-  <button type="button" class="btn btn-save" id="btnSave" onclick="submitData()">
-    💾 บันทึกข้อมูล
+<nav class="tabs" id="tabBar">
+  <button class="tab-btn active" id="tabBtnVS" onclick="switchTab('vs')">🩺 ลงสัญญาณชีพ</button>
+  <button class="tab-btn" id="tabBtnPending" onclick="switchTab('pending')">
+    🚨 รอจัดการ (RN) <span class="badge" id="pendingBadge">0</span>
   </button>
+</nav>
+
+<main>
+  <!-- ==================== แท็บที่ 1: ลงสัญญาณชีพ (NA/PN) ==================== -->
+  <div class="view-section active" id="viewVS">
+    <section class="card">
+      <h2 class="card-title">1. ระบุตัวผู้ป่วย (สแกน HN ข้อมือ หรือ เลือกเตียง)</h2>
+      <button type="button" class="btn btn-scan" onclick="startScanner()">
+        📷 สแกนบาร์โค้ด HN ที่ข้อมือ
+      </button>
+
+      <div class="scanner-wrap" id="scannerWrap">
+        <div id="reader" style="width:100%;"></div>
+        <div class="scanner-controls">
+          <button type="button" class="btn btn-secondary" id="btnTorch" onclick="toggleTorch()">🔦 เปิดไฟฉาย</button>
+          <button type="button" class="btn btn-secondary" onclick="stopScanner()">✖ ปิดกล้อง</button>
+        </div>
+      </div>
+
+      <div class="field" style="margin-top:10px;">
+        <label for="patientSelect">หรือเลือกจากรายชื่อผู้ป่วย (กรณีสแกนไม่ได้)</label>
+        <select id="patientSelect" onchange="onSelectPatientDropdown()">
+          <option value="">-- กำลังโหลดรายชื่อผู้ป่วย --</option>
+        </select>
+      </div>
+
+      <div class="patient-banner" id="patientBanner">
+        <div class="main-id" id="bannerMain"></div>
+        <div class="sub-id" id="bannerSub"></div>
+      </div>
+
+      <div class="existing-box" id="existingBox"></div>
+
+      <div class="grid-3" style="margin-top:10px;">
+        <div class="field">
+          <label for="recordDate">วันที่</label>
+          <input type="date" id="recordDate" onchange="fetchExistingRecord()" />
+        </div>
+        <div class="field">
+          <label for="timeSlot">รอบเวลา</label>
+          <select id="timeSlot" onchange="fetchExistingRecord()">
+            <option value="02:00">02:00 น.</option>
+            <option value="06:00">06:00 น.</option>
+            <option value="10:00">10:00 น.</option>
+            <option value="14:00">14:00 น.</option>
+            <option value="18:00">18:00 น.</option>
+            <option value="22:00">22:00 น.</option>
+            <option value="PRN">PRN (วัดซ้ำ)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="recorder">ผู้บันทึก</label>
+          <input type="text" id="recorder" placeholder="ชื่อ NA/PN" />
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 class="card-title">2. สัญญาณชีพ (กรอกเฉพาะค่าที่วัดได้ ระบบผสานกับเพื่อนอัตโนมัติ)</h2>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="temp">อุณหภูมิ T (°C)</label>
+          <input type="number" step="0.1" inputmode="decimal" id="temp" placeholder="เช่น 37.2" oninput="updatePreview()" />
+        </div>
+        <div class="field">
+          <label for="spo2">ออกซิเจน SpO2 (%)</label>
+          <input type="number" inputmode="numeric" id="spo2" placeholder="เตือนเมื่อ < 90" oninput="updatePreview()" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="sbp">ความดันบน SBP (mmHg)</label>
+          <input type="number" inputmode="numeric" id="sbp" placeholder="เช่น 120" oninput="updatePreview()" />
+        </div>
+        <div class="field">
+          <label for="dbp">ความดันล่าง DBP (mmHg)</label>
+          <input type="number" inputmode="numeric" id="dbp" placeholder="เช่น 78" oninput="updatePreview()" />
+        </div>
+      </div>
+
+      <label class="toggle-row danger-check">
+        <input type="checkbox" id="vasopressor" onchange="markToggle('vasopressor')" />
+        <span>💉 ได้รับยากระตุ้นความดันโลหิต (SOS ความดัน = 3)</span>
+      </label>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="pr">ชีพจร PR (/min)</label>
+          <input type="number" inputmode="numeric" id="pr" placeholder="เช่น 84" oninput="updatePreview()" />
+        </div>
+        <div class="field">
+          <label for="rr">หายใจ RR (/min)</label>
+          <input type="number" inputmode="numeric" id="rr" placeholder="เช่น 20" oninput="updatePreview()" />
+        </div>
+      </div>
+
+      <label class="toggle-row danger-check">
+        <input type="checkbox" id="ventilator" onchange="markToggle('ventilator')" />
+        <span>🫁 ใส่เครื่องช่วยหายใจ (SOS หายใจ ≥ 2)</span>
+      </label>
+
+      <div class="field">
+        <label for="neuro">ความรู้สึกตัว (Neuro)</label>
+        <select id="neuro" onchange="updatePreview()">
+          <option value="">-- ไม่ระบุในครั้งนี้ --</option>
+          <option value="ตื่นดี พูดคุยรู้เรื่อง">ตื่นดี พูดคุยรู้เรื่อง (0)</option>
+          <option value="สับสน/กระสับกระส่ายที่เพิ่งเกิดขึ้น">สับสน/กระสับกระส่ายที่เพิ่งเกิดขึ้น (1)</option>
+          <option value="ซึม แต่เรียกแล้วลืมตาสลึมสลือ">ซึม แต่เรียกแล้วลืมตาสลึมสลือ (1)</option>
+          <option value="ซึมมาก ต้องกระตุ้นจึงจะลืมตา">ซึมมาก ต้องกระตุ้นจึงจะลืมตา (2)</option>
+          <option value="ไม่รู้สึกตัว แม้จะกระตุ้นแล้วก็ตาม">ไม่รู้สึกตัว แม้จะกระตุ้นแล้วก็ตาม (3)</option>
+        </select>
+      </div>
+
+      <div class="grid-2">
+        <div class="field">
+          <label for="urinePeriod">ช่วงเวลาตวงปัสสาวะ</label>
+          <select id="urinePeriod" onchange="updatePreview()">
+            <option value="">-- ไม่ได้ตวง --</option>
+            <option value="1h">ปัสสาวะ / 1 ชม.</option>
+            <option value="4h">ปัสสาวะ / 4 ชม.</option>
+            <option value="8h">ปัสสาวะ / 8 ชม.</option>
+            <option value="24h">ปัสสาวะ / 24 ชม.</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="urineVol">ปริมาณปัสสาวะ (ml)</label>
+          <input type="number" inputmode="numeric" id="urineVol" placeholder="ซีซี" oninput="updatePreview()" />
+        </div>
+      </div>
+    </section>
+
+    <section class="preview-card" id="previewCard">
+      <div class="preview-metrics">
+        <div class="metric-box">
+          <div class="metric-label">SOS Score (≥4)</div>
+          <div class="metric-val" id="prevSos">0</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">MAP (≤65)</div>
+          <div class="metric-val" id="prevMap">-</div>
+        </div>
+        <div class="metric-box">
+          <div class="metric-label">SpO2 (&lt;90)</div>
+          <div class="metric-val" id="prevSpo2">-</div>
+        </div>
+      </div>
+      <div class="alert-banner-text" id="alertBannerText"></div>
+      <div class="breakdown" id="scoreBreakdown">กรอกสัญญาณชีพเพื่อดูคะแนนรวม (รวมค่าเดิมที่เพื่อนบันทึกแล้ว)</div>
+    </section>
+
+    <button type="button" class="btn btn-save" id="btnSave" onclick="submitData()">
+      💾 บันทึกข้อมูล
+    </button>
+  </div>
+
+  <!-- ==================== แท็บที่ 2: รายการเคสวิกฤตรอจัดการ (RN) ==================== -->
+  <div class="view-section" id="viewPending">
+    <div id="pendingListContainer"></div>
+  </div>
+
+  <!-- ==================== หน้าบันทึกการจัดการ RN Action (เปิดจาก Telegram หรือแท็บค้าง) ==================== -->
+  <div class="view-section" id="viewAction">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <button type="button" class="btn btn-secondary" onclick="closeActionView()">← กลับหน้ารายการ</button>
+      <span style="font-size:0.85rem; font-weight:700; color:#991b1b;">บันทึกการจัดการ (RN Action)</span>
+    </div>
+
+    <section class="card" id="actionSummaryCard"></section>
+
+    <section class="card">
+      <h2 class="card-title">🩺 เลือกการดำเนินการที่ให้การดูแลแล้ว</h2>
+      <div id="actionAlreadyDone"></div>
+
+      <div class="field">
+        <label for="rnName">ชื่อ RN ผู้ดำเนินการ *</label>
+        <input type="text" id="rnName" placeholder="เช่น RN วิภา" />
+      </div>
+
+      <div id="rnChecklist">
+        <label class="toggle-row"><input type="checkbox" value="ประเมินผู้ป่วยซ้ำข้างเตียง / วัดซ้ำสัญญาณชีพ" /><span>ประเมินผู้ป่วยซ้ำข้างเตียง / วัดซ้ำสัญญาณชีพ</span></label>
+        <label class="toggle-row"><input type="checkbox" value="รายงานแพทย์เจ้าของไข้ / แพทย์เวร" /><span>รายงานแพทย์เจ้าของไข้ / แพทย์เวร</span></label>
+        <label class="toggle-row"><input type="checkbox" value="ดูแลทางเดินหายใจ / On O2 / ปรับเพิ่ม O2" /><span>ดูแลทางเดินหายใจ / On O2 / ปรับเพิ่ม O2</span></label>
+        <label class="toggle-row"><input type="checkbox" value="เปิดเส้น / ให้สารน้ำ (Load IV)" /><span>เปิดเส้น / ให้สารน้ำ (Load IV)</span></label>
+        <label class="toggle-row"><input type="checkbox" value="เจาะ Lab / Hemoculture / DTX" /><span>เจาะ Lab / Hemoculture / DTX</span></label>
+        <label class="toggle-row"><input type="checkbox" value="ให้ยาตามแผนการรักษา (ATB / Vasopressor / อื่นๆ)" /><span>ให้ยาตามแผนการรักษา (ATB / Vasopressor / อื่นๆ)</span></label>
+        <label class="toggle-row"><input type="checkbox" value="นัดวัดสัญญาณชีพซ้ำ (PRN ทุก 15–30 นาที)" /><span>นัดวัดสัญญาณชีพซ้ำ (PRN ทุก 15–30 นาที)</span></label>
+      </div>
+
+      <div class="field" style="margin-top:8px;">
+        <label for="rnNote">รายละเอียดเพิ่มเติม / คำสั่งแพทย์ (ถ้ามี)</label>
+        <textarea id="rnNote" placeholder="เช่น แพทย์สั่ง NSS 500 ml load, Cef-3 2g IV"></textarea>
+      </div>
+
+      <button type="button" class="btn btn-save" id="btnSubmitAction" onclick="submitRnAction()">
+        ✅ ยืนยันบันทึกการจัดการและปิดเคส
+      </button>
+    </section>
+  </div>
 </main>
 
 <div class="toast" id="toast"></div>
@@ -267,24 +356,55 @@
   const GAS_URL = 'https://script.google.com/macros/s/AKfycbyIQoB1ceHOoGWRkA2WFf2rpcp1s_zdjCVlCYZF6tuCLUVCxUaRorqof1n81mQzGHGK/exec';
 
   let patients = [];
+  let pendingItems = [];
   let selectedPatient = null;
   let existingRecord = null;
+  let activeActionRecord = null;
   let touchedToggles = { vasopressor: false, ventilator: false };
   let html5QrCode = null;
   let isTorchOn = false;
   let isHandlingScan = false;
 
-  // เริ่มต้นเมื่อเปิดหน้าเว็บ
-  window.addEventListener('DOMContentLoaded', () => {
+  window.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('recordDate').value = getLocalDateString();
     document.getElementById('timeSlot').value = getDefaultTimeSlot();
+
     const savedRecorder = localStorage.getItem('ward_vs_recorder');
     if (savedRecorder) document.getElementById('recorder').value = savedRecorder;
     document.getElementById('recorder').addEventListener('change', (e) => {
       localStorage.setItem('ward_vs_recorder', e.target.value.trim());
     });
+
+    const savedRn = localStorage.getItem('ward_vs_rn_name');
+    if (savedRn) document.getElementById('rnName').value = savedRn;
+    document.getElementById('rnName').addEventListener('change', (e) => {
+      localStorage.setItem('ward_vs_rn_name', e.target.value.trim());
+    });
+
+    // ตรวจสอบว่าเปิดมาจากปุ่ม RN Action ใน Telegram หรือไม่
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('mode') === 'action' && params.get('key')) {
+      openActionByKey(params.get('key'));
+    }
+
     loadPatients();
+    loadPending();
   });
+
+  function refreshAll() {
+    loadPatients();
+    loadPending();
+  }
+
+  function switchTab(tab) {
+    stopScanner();
+    document.getElementById('viewVS').classList.toggle('active', tab === 'vs');
+    document.getElementById('viewPending').classList.toggle('active', tab === 'pending');
+    document.getElementById('viewAction').classList.toggle('active', tab === 'action');
+    document.getElementById('tabBtnVS').classList.toggle('active', tab === 'vs');
+    document.getElementById('tabBtnPending').classList.toggle('active', tab === 'pending');
+    if (tab === 'pending') loadPending();
+  }
 
   function getLocalDateString() {
     const d = new Date();
@@ -301,7 +421,7 @@
     return '22:00';
   }
 
-  // โหลดรายชื่อผู้ป่วย Admit
+  // ==================== โหลดรายชื่อผู้ป่วย ====================
   async function loadPatients() {
     const sel = document.getElementById('patientSelect');
     sel.innerHTML = '<option value="">-- กำลังโหลดรายชื่อ... --</option>';
@@ -317,21 +437,151 @@
         opt.textContent = `${p.bedNo} | AN: ${p.an} | ${p.initials}`;
         sel.appendChild(opt);
       });
-      showToast(`โหลดรายชื่อผู้ป่วย ${patients.length} รายแล้ว`);
     } catch (err) {
       sel.innerHTML = '<option value="">-- โหลดรายชื่อไม่สำเร็จ --</option>';
       showToast('เชื่อมต่อ Google Sheets ไม่สำเร็จ: ' + err.message);
     }
   }
 
-  // ตรวจรูปแบบ HN เช่น 1234/63 (กันกล้องอ่านขาด)
+  // ==================== โหลดรายการเคสวิกฤตรอจัดการ (RN) ====================
+  async function loadPending() {
+    const container = document.getElementById('pendingListContainer');
+    container.innerHTML = '<div class="card" style="text-align:center;">⏳ กำลังตรวจสอบเคสวิกฤตรอจัดการ...</div>';
+    try {
+      const res = await fetch(`${GAS_URL}?action=pending`);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error);
+      pendingItems = data.items || [];
+
+      const badge = document.getElementById('pendingBadge');
+      badge.textContent = pendingItems.length;
+      badge.style.display = pendingItems.length > 0 ? 'inline-block' : 'none';
+
+      if (pendingItems.length === 0) {
+        container.innerHTML = '<div class="empty-state">✅ ไม่มีเคสวิกฤตค้างรอจัดการในขณะนี้</div>';
+        return;
+      }
+
+      container.innerHTML = pendingItems.map((item, idx) => `
+        <div class="pending-card">
+          <div class="pending-top">
+            <div class="pending-bed">📍 ${esc(item.bedNo)} | AN: ${esc(item.an)}</div>
+            <span class="wait-pill">รอ ${item.waitingMin} นาที</span>
+          </div>
+          <div class="pending-meta">${esc(item.initials)} • วันที่ ${esc(item.recordDate)} รอบ ${esc(item.timeSlot)}</div>
+          <div class="pending-vs">
+            <b>SOS: ${esc(item.sosScore)}</b> | <b>MAP: ${item.map !== '' ? esc(item.map) : '-'}</b> | <b>SpO2: ${item.spo2 !== '' ? esc(item.spo2) + '%' : '-'}</b><br>
+            T: ${item.temp !== '' ? esc(item.temp) : '-'} • BP: ${item.sbp !== '' ? esc(item.sbp) : '-'}/${item.dbp !== '' ? esc(item.dbp) : '-'} • PR: ${item.pr !== '' ? esc(item.pr) : '-'} • RR: ${item.rr !== '' ? esc(item.rr) : '-'}
+          </div>
+          <div class="pending-meta">ผู้บันทึก: ${esc(item.recorders || '-')} (${esc(item.alertSentAt || item.updatedAt)})</div>
+          <button type="button" class="btn btn-danger" style="margin-top:4px;" onclick="openActionForm(pendingItems[${idx}])">
+            🩺 บันทึกการจัดการ (RN Action)
+          </button>
+        </div>
+      `).join('');
+    } catch (err) {
+      container.innerHTML = `<div class="card">โหลดรายการไม่สำเร็จ: ${esc(err.message)}</div>`;
+    }
+  }
+
+  async function openActionByKey(recordKey) {
+    switchTab('action');
+    document.getElementById('actionSummaryCard').innerHTML = '⏳ กำลังโหลดข้อมูลผู้ป่วยจากลิงก์แจ้งเตือน...';
+    try {
+      const res = await fetch(`${GAS_URL}?action=getByKey&key=${encodeURIComponent(recordKey)}`);
+      const data = await res.json();
+      if (!data.ok || !data.record) throw new Error('ไม่พบข้อมูลเคสนี้ในระบบ');
+      openActionForm(data.record);
+    } catch (err) {
+      document.getElementById('actionSummaryCard').innerHTML = `❌ ${esc(err.message)}`;
+    }
+  }
+
+  function openActionForm(rec) {
+    activeActionRecord = rec;
+    switchTab('action');
+
+    const specials = [];
+    if (rec.vasopressor) specials.push('💉 ยากระตุ้นความดัน');
+    if (rec.ventilator) specials.push('🫁 เครื่องช่วยหายใจ');
+
+    document.getElementById('actionSummaryCard').innerHTML = `
+      <div style="font-size:1.08rem; font-weight:800; color:#991b1b;">📍 ${esc(rec.bedNo)} | AN: ${esc(rec.an)} | ${esc(rec.initials)}</div>
+      <div style="font-size:0.84rem; color:#475569; margin:4px 0 8px 0;">วันที่ ${esc(rec.recordDate)} รอบ ${esc(rec.timeSlot)} • แจ้งเตือนเมื่อ ${esc(rec.alertSentAt || rec.updatedAt)}</div>
+      <div style="background:#fef2f2; border:1.5px solid #fca5a5; border-radius:10px; padding:10px; font-size:0.9rem; line-height:1.5;">
+        <b>🔥 SOS Score: ${esc(rec.sosScore)} | MAP: ${rec.map !== '' ? esc(rec.map) : '-'} | SpO2: ${rec.spo2 !== '' ? esc(rec.spo2) + '%' : '-'}</b><br>
+        • T: ${rec.temp !== '' ? esc(rec.temp) + ' °C' : '-'} | BP: ${rec.sbp !== '' ? esc(rec.sbp) : '-'}/${rec.dbp !== '' ? esc(rec.dbp) : '-'}<br>
+        • PR: ${rec.pr !== '' ? esc(rec.pr) : '-'} | RR: ${rec.rr !== '' ? esc(rec.rr) : '-'} | Neuro: ${esc(rec.neuro || '-')}<br>
+        ${rec.urineVol !== '' ? `• ปัสสาวะ: ${esc(rec.urineVol)} ml (${esc(rec.urinePeriod)})<br>` : ''}
+        ${specials.length ? `• พิเศษ: ${specials.join(', ')}<br>` : ''}
+        • ผู้วัดสัญญาณชีพ: ${esc(rec.recorders || '-')}
+      </div>
+    `;
+
+    const doneDiv = document.getElementById('actionAlreadyDone');
+    if (rec.rnAction) {
+      doneDiv.innerHTML = `<div class="done-banner"><b>✅ เคสนี้เคยบันทึกการจัดการแล้ว</b> (${esc(rec.actionTime)} | ตอบสนองใน ${esc(rec.responseMin)} นาที)<br>${esc(rec.rnAction)}<br><small>หากต้องการบันทึกเพิ่มเติม สามารถติ๊กและกดส่งซ้ำได้</small></div>`;
+    } else {
+      doneDiv.innerHTML = '';
+    }
+
+    document.querySelectorAll('#rnChecklist input[type="checkbox"]').forEach((cb) => { cb.checked = false; });
+    document.getElementById('rnNote').value = '';
+  }
+
+  function closeActionView() {
+    if (window.location.search) {
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+    switchTab('pending');
+  }
+
+  async function submitRnAction() {
+    if (!activeActionRecord) return showToast('ไม่พบข้อมูลเคส');
+    const rnName = document.getElementById('rnName').value.trim();
+    if (!rnName) return showToast('กรุณากรอกชื่อ RN ผู้ดำเนินการ');
+
+    const actions = Array.from(document.querySelectorAll('#rnChecklist input[type="checkbox"]:checked'))
+      .map((cb) => cb.value);
+    const note = document.getElementById('rnNote').value.trim();
+    if (actions.length === 0 && !note) return showToast('กรุณาติ๊กเลือกหรือกรอกรายละเอียดการจัดการ');
+
+    const btn = document.getElementById('btnSubmitAction');
+    btn.disabled = true;
+    btn.textContent = '⏳ กำลังบันทึกและแจ้งปิดเคส...';
+
+    try {
+      const res = await fetch(GAS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          type: 'rn_action',
+          recordKey: activeActionRecord.recordKey,
+          rnName: rnName,
+          actions: actions,
+          note: note
+        })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'บันทึกไม่สำเร็จ');
+
+      showToast(`✅ บันทึกการจัดการสำเร็จ (ตอบสนองใน ${data.responseMin} นาที)`, 4000);
+      closeActionView();
+    } catch (err) {
+      showToast('เกิดข้อผิดพลาด: ' + err.message, 4500);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '✅ ยืนยันบันทึกการจัดการและปิดเคส';
+    }
+  }
+
+  // ==================== กล้องสแกนบาร์โค้ด 1D ความละเอียดสูง (HD) ====================
   function parseHN(rawText) {
     const cleaned = String(rawText || '').trim().replace(/^HN\s*/i, '');
     const match = cleaned.match(/^0*(\d{1,7})\s*\/\s*(\d{2})$/);
     return match ? `${match[1]}/${match[2]}` : null;
   }
 
-  // เปิดกล้องสแกนบาร์โค้ด 1D
   async function startScanner() {
     const wrap = document.getElementById('scannerWrap');
     wrap.style.display = 'block';
@@ -340,11 +590,7 @@
 
     if (!html5QrCode) {
       html5QrCode = new Html5Qrcode('reader', {
-        formatsToSupport: [
-          Html5QrcodeSupportedFormats.CODE_128,
-          Html5QrcodeSupportedFormats.CODE_39,
-          Html5QrcodeSupportedFormats.QR_CODE
-        ],
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true },
         verbose: false
       });
     }
@@ -352,11 +598,25 @@
     try {
       await html5QrCode.start(
         { facingMode: 'environment' },
-        { fps: 12, qrbox: { width: 270, height: 110 } },
+        {
+          fps: 15,
+          qrbox: (w, h) => ({
+            width: Math.floor(w * 0.85),
+            height: Math.floor(Math.min(h * 0.45, 140))
+          }),
+          videoConstraints: {
+            facingMode: 'environment',
+            width: { ideal: 1280 },
+            height: { ideal: 720 }
+          }
+        },
         (decodedText) => {
           if (isHandlingScan) return;
           const hn = parseHN(decodedText);
-          if (!hn) return; // อ่านได้ไม่ครบ ให้กล้องจับต่ออัตโนมัติ
+          if (!hn) {
+            showToast(`อ่านค่าดิบได้: "${decodedText}" (ไม่ตรงรูปแบบ เลข/ปี)`, 3000);
+            return;
+          }
 
           isHandlingScan = true;
           const foundIdx = patients.findIndex((p) => p.hn === hn);
@@ -368,14 +628,14 @@
             if (navigator.vibrate) navigator.vibrate(120);
             showToast(`พบผู้ป่วย: ${patients[foundIdx].bedNo} (${patients[foundIdx].initials})`);
           } else {
-            showToast(`สแกนได้ HN ${hn} แต่ไม่พบในรายชื่อ Admit`);
+            showToast(`สแกนได้ HN ${hn} แต่ไม่พบในรายชื่อ Admit`, 3500);
           }
         },
         () => {}
       );
     } catch (err) {
       wrap.style.display = 'none';
-      showToast('ไม่สามารถเปิดกล้องได้ กรุณาอนุญาตสิทธิ์กล้องหรือเลือกจากรายชื่อ');
+      showToast('เปิดกล้องไม่ได้ (แนะนำเปิดผ่าน Safari/Chrome): ' + (err.message || err), 4500);
     }
   }
 
@@ -402,6 +662,7 @@
     wrap.style.display = 'none';
   }
 
+  // ==================== เลือกผู้ป่วย & ผสานค่าเดิม ====================
   function onSelectPatientDropdown() {
     const idx = document.getElementById('patientSelect').value;
     if (idx === '') {
@@ -419,12 +680,11 @@
     selectedPatient = p;
     document.getElementById('patientBanner').style.display = 'block';
     document.getElementById('bannerMain').textContent = `${p.bedNo} | AN: ${p.an} | ${p.initials}`;
-    document.getElementById('bannerSub').textContent = `ยืนยันตัวตนแล้ว (สแกน/อ้างอิงจากทะเบียน Admit)`;
+    document.getElementById('bannerSub').textContent = 'ยืนยันตัวตนแล้ว (อ้างอิงจากทะเบียน Admit)';
     resetInputsOnly();
     fetchExistingRecord();
   }
 
-  // ดึงค่าเดิมในรอบเวลาที่เพื่อนร่วมงานอาจลงไว้แล้ว
   async function fetchExistingRecord() {
     existingRecord = null;
     const box = document.getElementById('existingBox');
@@ -469,7 +729,7 @@
 
     const box = document.getElementById('existingBox');
     box.style.display = 'block';
-    box.innerHTML = `<b>✅ มีข้อมูลในรอบ ${r.timeSlot} แล้ว:</b> ${parts.join(', ')}<br>ผู้บันทึกเดิม: ${r.recorders || '-'} (กรอกเพิ่มเฉพาะช่องที่ยังขาดได้เลย)`;
+    box.innerHTML = `<b>✅ มีข้อมูลในรอบ ${esc(r.timeSlot)} แล้ว:</b> ${esc(parts.join(', '))}<br>ผู้บันทึกเดิม: ${esc(r.recorders || '-')} (กรอกเพิ่มเฉพาะช่องที่ยังขาดได้เลย)`;
   }
 
   function clearPlaceholders() {
@@ -614,13 +874,13 @@
       `แยกคะแนน: T(${b.sTemp}) BP(${b.sBP}) PR(${b.sPR}) RR(${b.sRR}) Neuro(${b.sNeuro}) ปัสสาวะ(${b.sUrine})`;
   }
 
-  // ส่งข้อมูลบันทึกไปยัง Apps Script
   async function submitData() {
     if (!selectedPatient) return showToast('กรุณาสแกนข้อมือหรือเลือกผู้ป่วยก่อน');
     const recorder = document.getElementById('recorder').value.trim();
     if (!recorder) return showToast('กรุณากรอกชื่อผู้บันทึก');
 
     const payload = {
+      type: 'vs',
       recordDate: document.getElementById('recordDate').value,
       timeSlot: document.getElementById('timeSlot').value,
       an: selectedPatient.an,
@@ -652,7 +912,7 @@
     try {
       const res = await fetch(GAS_URL, {
         method: 'POST',
-        headers: { 'Content-Type': 'text/plain;charset=utf-8' }, // ป้องกันติด CORS
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
         body: JSON.stringify(payload)
       });
       const data = await res.json();
@@ -667,6 +927,7 @@
       existingRecord = data.record;
       if (payload.timeSlot !== 'PRN') renderExistingSummary(existingRecord);
       updatePreview();
+      loadPending();
     } catch (err) {
       showToast('เกิดข้อผิดพลาด: ' + err.message, 4500);
     } finally {
@@ -682,6 +943,11 @@
     document.getElementById('vasopressor').checked = false;
     document.getElementById('ventilator').checked = false;
     touchedToggles = { vasopressor: false, ventilator: false };
+  }
+
+  function esc(str) {
+    return String(str === null || str === undefined ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
   let toastTimer = null;
