@@ -52,6 +52,9 @@
       background: var(--card); border-radius: 14px; padding: 14px;
       box-shadow: 0 1px 4px rgba(15,23,42,0.08); border: 1px solid #e2e8f0;
     }
+    .card-shift {
+      border: 2px solid #0ea5e9; background: #f0f9ff;
+    }
     .card-title { font-size: 0.95rem; font-weight: 700; color: var(--primary-dark); margin: 0 0 10px 0; }
     .btn {
       width: 100%; border: none; border-radius: 10px; padding: 12px; font-size: 1rem;
@@ -84,6 +87,17 @@
     }
     textarea { resize: vertical; min-height: 70px; }
     input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+    .quick-pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+    .pill-btn {
+      border: 1.5px solid #cbd5e1; background: #fff; color: var(--text);
+      padding: 7px 11px; border-radius: 999px; font-size: 0.86rem; font-weight: 700;
+      cursor: pointer; transition: all 0.12s;
+    }
+    .pill-btn.active {
+      background: var(--primary); color: #fff; border-color: var(--primary);
+    }
+    .pill-btn.code-pill { border-color: #0284c7; color: #0369a1; }
+    .pill-btn.code-pill.active { background: #0284c7; color: #fff; border-color: #0284c7; }
     .toggle-row {
       display: flex; align-items: center; gap: 10px; padding: 10px;
       border-radius: 9px; background: #f8fafc; border: 1px solid #e2e8f0;
@@ -105,8 +119,6 @@
       margin-top: 8px; font-size: 0.88rem; font-weight: 700; color: var(--danger); text-align: center;
     }
     .breakdown { font-size: 0.78rem; color: var(--muted); margin-top: 6px; text-align: center; }
-
-    /* Pending list & RN Action card */
     .pending-card {
       background: #fff; border: 2px solid #fca5a5; border-left: 6px solid var(--danger);
       border-radius: 12px; padding: 12px; display: flex; flex-direction: column; gap: 6px;
@@ -187,7 +199,7 @@
         </div>
         <div class="field">
           <label for="timeSlot">รอบเวลา</label>
-          <select id="timeSlot" onchange="fetchExistingRecord()">
+          <select id="timeSlot" onchange="onTimeSlotChange()">
             <option value="02:00">02:00 น.</option>
             <option value="06:00">06:00 น.</option>
             <option value="10:00">10:00 น.</option>
@@ -214,7 +226,7 @@
         </div>
         <div class="field">
           <label for="spo2">ออกซิเจน SpO2 (%)</label>
-          <input type="number" inputmode="numeric" id="spo2" placeholder="เตือนเมื่อ < 90" oninput="updatePreview()" />
+          <input type="number" inputmode="numeric" id="spo2" placeholder="เตือนเมื่อ &lt; 90" oninput="updatePreview()" />
         </div>
       </div>
 
@@ -264,7 +276,7 @@
 
       <div class="grid-2">
         <div class="field">
-          <label for="urinePeriod">ช่วงเวลาตวงปัสสาวะ</label>
+          <label for="urinePeriod">ตวงปัสสาวะ (สำหรับ SOS)</label>
           <select id="urinePeriod" onchange="updatePreview()">
             <option value="">-- ไม่ได้ตวง --</option>
             <option value="1h">ปัสสาวะ / 1 ชม.</option>
@@ -277,6 +289,41 @@
           <label for="urineVol">ปริมาณปัสสาวะ (ml)</label>
           <input type="number" inputmode="numeric" id="urineVol" placeholder="ซีซี" oninput="updatePreview()" />
         </div>
+      </div>
+    </section>
+
+    <!-- ==================== ส่วนที่ 3: การขับถ่าย & BW (แสดงอัตโนมัติเฉพาะรอบ 06:00 และ 18:00) ==================== -->
+    <section class="card card-shift" id="shiftExtraCard" style="display:none;">
+      <h2 class="card-title" id="shiftExtraTitle" style="color:#0369a1;">3. การขับถ่าย</h2>
+
+      <div class="field">
+        <label for="urineCount">💧 ปัสสาวะ (จำนวนครั้ง หรือ C = Condom, R = Foley)</label>
+        <div class="quick-pills" id="urinePills">
+          <button type="button" class="pill-btn" data-val="0" onclick="pickQuick('urineCount','0')">0</button>
+          <button type="button" class="pill-btn" data-val="1" onclick="pickQuick('urineCount','1')">1</button>
+          <button type="button" class="pill-btn" data-val="2" onclick="pickQuick('urineCount','2')">2</button>
+          <button type="button" class="pill-btn" data-val="3" onclick="pickQuick('urineCount','3')">3</button>
+          <button type="button" class="pill-btn" data-val="4" onclick="pickQuick('urineCount','4')">4</button>
+          <button type="button" class="pill-btn code-pill" data-val="C" onclick="pickQuick('urineCount','C')">C (Condom)</button>
+          <button type="button" class="pill-btn code-pill" data-val="R" onclick="pickQuick('urineCount','R')">R (Foley)</button>
+        </div>
+        <input type="text" id="urineCount" placeholder="แตะปุ่มด้านบน หรือพิมพ์จำนวนครั้ง / C / R" oninput="syncQuickPills('urineCount')" />
+      </div>
+
+      <div class="field">
+        <label for="stoolCount">🧻 อุจจาระ (จำนวนครั้ง)</label>
+        <div class="quick-pills" id="stoolPills">
+          <button type="button" class="pill-btn" data-val="0" onclick="pickQuick('stoolCount','0')">0</button>
+          <button type="button" class="pill-btn" data-val="1" onclick="pickQuick('stoolCount','1')">1</button>
+          <button type="button" class="pill-btn" data-val="2" onclick="pickQuick('stoolCount','2')">2</button>
+          <button type="button" class="pill-btn" data-val="3" onclick="pickQuick('stoolCount','3')">3</button>
+        </div>
+        <input type="number" inputmode="numeric" id="stoolCount" placeholder="แตะปุ่มด้านบน หรือพิมพ์จำนวนครั้ง" oninput="syncQuickPills('stoolCount')" />
+      </div>
+
+      <div class="field" id="bwFieldWrap" style="display:none; margin-top:10px; padding-top:10px; border-top:1px dashed #7dd3fc;">
+        <label for="bw">⚖️ น้ำหนักตัว BW (kg) — เฉพาะรอบ 06:00 (รายที่ไม่ได้ชั่งให้เว้นว่าง)</label>
+        <input type="number" step="0.1" inputmode="decimal" id="bw" placeholder="เช่น 58.5" />
       </div>
     </section>
 
@@ -309,7 +356,7 @@
     <div id="pendingListContainer"></div>
   </div>
 
-  <!-- ==================== หน้าบันทึกการจัดการ RN Action (เปิดจาก Telegram หรือแท็บค้าง) ==================== -->
+  <!-- ==================== หน้าบันทึกการจัดการ RN Action ==================== -->
   <div class="view-section" id="viewAction">
     <div style="display:flex; justify-content:space-between; align-items:center;">
       <button type="button" class="btn btn-secondary" onclick="closeActionView()">← กลับหน้ารายการ</button>
@@ -368,6 +415,7 @@
   window.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('recordDate').value = getLocalDateString();
     document.getElementById('timeSlot').value = getDefaultTimeSlot();
+    updateShiftExtraVisibility();
 
     const savedRecorder = localStorage.getItem('ward_vs_recorder');
     if (savedRecorder) document.getElementById('recorder').value = savedRecorder;
@@ -381,7 +429,6 @@
       localStorage.setItem('ward_vs_rn_name', e.target.value.trim());
     });
 
-    // ตรวจสอบว่าเปิดมาจากปุ่ม RN Action ใน Telegram หรือไม่
     const params = new URLSearchParams(window.location.search);
     if (params.get('mode') === 'action' && params.get('key')) {
       openActionByKey(params.get('key'));
@@ -394,6 +441,48 @@
   function refreshAll() {
     loadPatients();
     loadPending();
+  }
+
+  function onTimeSlotChange() {
+    updateShiftExtraVisibility();
+    fetchExistingRecord();
+  }
+
+  // ==================== แสดง/ซ่อนส่วนขับถ่าย (06:00, 18:00) และ BW (เฉพาะ 06:00) ====================
+  function updateShiftExtraVisibility() {
+    const slot = document.getElementById('timeSlot').value;
+    const card = document.getElementById('shiftExtraCard');
+    const title = document.getElementById('shiftExtraTitle');
+    const bwWrap = document.getElementById('bwFieldWrap');
+
+    if (slot === '06:00') {
+      card.style.display = 'block';
+      title.textContent = '3. การขับถ่าย (รอบ 18:00–06:00 น.) & น้ำหนักตัว (BW)';
+      bwWrap.style.display = 'flex';
+    } else if (slot === '18:00') {
+      card.style.display = 'block';
+      title.textContent = '3. การขับถ่าย (รอบ 06:00–18:00 น.)';
+      bwWrap.style.display = 'none';
+    } else {
+      card.style.display = 'none';
+      bwWrap.style.display = 'none';
+    }
+  }
+
+  function pickQuick(fieldId, val) {
+    const input = document.getElementById(fieldId);
+    // กดซ้ำปุ่มเดิม = ยกเลิกการเลือก
+    input.value = (input.value.trim().toUpperCase() === val) ? '' : val;
+    syncQuickPills(fieldId);
+  }
+
+  function syncQuickPills(fieldId) {
+    const input = document.getElementById(fieldId);
+    const val = input.value.trim().toUpperCase();
+    const containerId = fieldId === 'urineCount' ? 'urinePills' : 'stoolPills';
+    document.querySelectorAll(`#${containerId} .pill-btn`).forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.val === val);
+    });
   }
 
   function switchTab(tab) {
@@ -512,7 +601,7 @@
         <b>🔥 SOS Score: ${esc(rec.sosScore)} | MAP: ${rec.map !== '' ? esc(rec.map) : '-'} | SpO2: ${rec.spo2 !== '' ? esc(rec.spo2) + '%' : '-'}</b><br>
         • T: ${rec.temp !== '' ? esc(rec.temp) + ' °C' : '-'} | BP: ${rec.sbp !== '' ? esc(rec.sbp) : '-'}/${rec.dbp !== '' ? esc(rec.dbp) : '-'}<br>
         • PR: ${rec.pr !== '' ? esc(rec.pr) : '-'} | RR: ${rec.rr !== '' ? esc(rec.rr) : '-'} | Neuro: ${esc(rec.neuro || '-')}<br>
-        ${rec.urineVol !== '' ? `• ปัสสาวะ: ${esc(rec.urineVol)} ml (${esc(rec.urinePeriod)})<br>` : ''}
+        ${rec.urineVol !== '' ? `• ตวงปัสสาวะ: ${esc(rec.urineVol)} ml (${esc(rec.urinePeriod)})<br>` : ''}
         ${specials.length ? `• พิเศษ: ${specials.join(', ')}<br>` : ''}
         • ผู้วัดสัญญาณชีพ: ${esc(rec.recorders || '-')}
       </div>
@@ -575,7 +664,7 @@
     }
   }
 
-  // ==================== กล้องสแกนบาร์โค้ด 1D ความละเอียดสูง (HD) ====================
+  // ==================== กล้องสแกนบาร์โค้ด 1D ====================
   function parseHN(rawText) {
     const cleaned = String(rawText || '').trim().replace(/^HN\s*/i, '');
     const match = cleaned.match(/^0*(\d{1,7})\s*\/\s*(\d{2})$/);
@@ -723,8 +812,20 @@
     if (r.vasopressor) { parts.push('💉ยากระตุ้นความดัน'); document.getElementById('vasopressor').checked = true; }
     if (r.ventilator) { parts.push('🫁เครื่องช่วยหายใจ'); document.getElementById('ventilator').checked = true; }
     if (hasNum(r.urineVol) && r.urinePeriod) {
-      parts.push(`ปัสสาวะ ${r.urineVol}ml/${r.urinePeriod}`);
+      parts.push(`ตวงปัสสาวะ ${r.urineVol}ml/${r.urinePeriod}`);
       document.getElementById('urineVol').placeholder = `เดิม: ${r.urineVol}`;
+    }
+    if (r.urineCount !== '' && r.urineCount !== undefined) {
+      parts.push(`ปัสสาวะ: ${r.urineCount}`);
+      document.getElementById('urineCount').placeholder = `เดิม: ${r.urineCount}`;
+    }
+    if (r.stoolCount !== '' && r.stoolCount !== undefined) {
+      parts.push(`อุจจาระ: ${r.stoolCount}`);
+      document.getElementById('stoolCount').placeholder = `เดิม: ${r.stoolCount}`;
+    }
+    if (hasNum(r.bw)) {
+      parts.push(`BW: ${r.bw} kg`);
+      document.getElementById('bw').placeholder = `เดิม: ${r.bw}`;
     }
 
     const box = document.getElementById('existingBox');
@@ -740,6 +841,9 @@
     document.getElementById('pr').placeholder = 'เช่น 84';
     document.getElementById('rr').placeholder = 'เช่น 20';
     document.getElementById('urineVol').placeholder = 'ซีซี';
+    document.getElementById('urineCount').placeholder = 'แตะปุ่มด้านบน หรือพิมพ์จำนวนครั้ง / C / R';
+    document.getElementById('stoolCount').placeholder = 'แตะปุ่มด้านบน หรือพิมพ์จำนวนครั้ง';
+    document.getElementById('bw').placeholder = 'เช่น 58.5';
   }
 
   function markToggle(name) {
@@ -879,10 +983,14 @@
     const recorder = document.getElementById('recorder').value.trim();
     if (!recorder) return showToast('กรุณากรอกชื่อผู้บันทึก');
 
+    const slot = document.getElementById('timeSlot').value;
+    const isShiftSlot = (slot === '06:00' || slot === '18:00');
+    const isMorningSlot = (slot === '06:00');
+
     const payload = {
       type: 'vs',
       recordDate: document.getElementById('recordDate').value,
-      timeSlot: document.getElementById('timeSlot').value,
+      timeSlot: slot,
       an: selectedPatient.an,
       bedNo: selectedPatient.bedNo,
       initials: selectedPatient.initials,
@@ -895,15 +1003,18 @@
       spo2: document.getElementById('spo2').value,
       neuro: document.getElementById('neuro').value,
       urinePeriod: document.getElementById('urinePeriod').value,
-      urineVol: document.getElementById('urineVol').value
+      urineVol: document.getElementById('urineVol').value,
+      urineCount: isShiftSlot ? document.getElementById('urineCount').value.trim().toUpperCase() : '',
+      stoolCount: isShiftSlot ? document.getElementById('stoolCount').value.trim() : '',
+      bw: isMorningSlot ? document.getElementById('bw').value : ''
     };
 
     if (touchedToggles.vasopressor) payload.vasopressor = document.getElementById('vasopressor').checked;
     if (touchedToggles.ventilator) payload.ventilator = document.getElementById('ventilator').checked;
 
-    const hasAnyInput = ['temp','sbp','dbp','pr','rr','spo2','neuro','urineVol']
+    const hasAnyInput = ['temp','sbp','dbp','pr','rr','spo2','neuro','urineVol','urineCount','stoolCount','bw']
       .some((k) => payload[k] !== '') || touchedToggles.vasopressor || touchedToggles.ventilator;
-    if (!hasAnyInput) return showToast('กรุณากรอกสัญญาณชีพอย่างน้อย 1 รายการ');
+    if (!hasAnyInput) return showToast('กรุณากรอกข้อมูลอย่างน้อย 1 รายการ');
 
     const btn = document.getElementById('btnSave');
     btn.disabled = true;
@@ -937,9 +1048,10 @@
   }
 
   function resetInputsOnly() {
-    ['temp','sbp','dbp','pr','rr','spo2','neuro','urinePeriod','urineVol'].forEach((id) => {
+    ['temp','sbp','dbp','pr','rr','spo2','neuro','urinePeriod','urineVol','urineCount','stoolCount','bw'].forEach((id) => {
       document.getElementById(id).value = '';
     });
+    document.querySelectorAll('.pill-btn').forEach((btn) => btn.classList.remove('active'));
     document.getElementById('vasopressor').checked = false;
     document.getElementById('ventilator').checked = false;
     touchedToggles = { vasopressor: false, ventilator: false };
